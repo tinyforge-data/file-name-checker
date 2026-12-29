@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Find file names that Windows or OneDrive rejects (offline copy)</title>
+<!-- Tiny Forge Tools, 2026-12-29. https://tinyforgetools.pages.dev/fix-file-names-for-windows-and-onedrive
+MIT License. Copyright (c) 2026 Tiny Forge.
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1614);--ink:light-dark(#10201d,#e8f0ec);--soft:light-dark(#51635e,#a3b5af);--line:light-dark(#cfdad6,#2b3f3a);--panel:light-dark(#f3f7f1,#12211e);--deep:#00463c;--lime:#e6f5c8;--act:light-dark(#00463c,#bfe3a0);--on:light-dark(#fff,#0b1614);--bad:light-dark(#b3261e,#ff9c8c);--mark:light-dark(#ffd9d2,#5c2a22)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1080px;margin:auto;padding-inline:max(16px,4vw)}
+h1,h2,h3{line-height:1.1;letter-spacing:-.015em;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:27px;margin-top:44px}h3{font-size:19px}
+p,li{max-width:68ch}a{color:var(--act);text-underline-offset:3px}
+:focus-visible{outline:3px solid #ff6f59;outline-offset:2px}
+.top{background:var(--deep);color:#fff}.top a{color:#fff;text-decoration:none}
+.top nav{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;padding-block:14px}.top nav a{padding-block:8px}.top nav .home{font-weight:700;font-size:19px;margin-right:auto}
+.head{padding-block:clamp(20px,4vw,44px) clamp(28px,4vw,48px)}.head p{font-size:18px;color:#d6e6df;margin:14px 0 0}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:44px;align-items:center}
+.sheet{background:#fff;color:#10201d;font-size:15px;border-radius:6px;overflow:hidden;box-shadow:14px 14px 0 #ffffff1c}
+.sheet table{font-size:inherit}.sheet th{background:var(--lime);color:#10201d;border-color:#b9cf98}.sheet td{border-color:#dbe5e1}
+.sheet .Added{background:#e2f3d3}.sheet .Removed{background:#ffe6e1}.sheet .mark{background:#ff6f59;color:#1c0a07}
+.list{list-style:none;padding:0;margin:28px 0 0;border-top:1px solid var(--line)}
+.list li{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center;padding:20px 0;border-bottom:1px solid var(--line)}
+.list p{margin:6px 0 0;color:var(--soft)}.list div:last-child{display:flex;flex-wrap:wrap;gap:10px}
+.main,.second,a.btn{font:inherit;font-weight:600;min-height:44px;padding:9px 18px;border-radius:6px;border:2px solid var(--act);background:var(--act);color:var(--on);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.second,a.btn.alt{background:none;color:var(--act)}
+.tool{margin-top:28px;background:var(--panel);border-radius:10px;padding:clamp(14px,2.5vw,26px)}
+#files{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.zone{position:relative;border:2px dashed var(--soft);border-radius:8px;padding:14px 16px;background:var(--bg);cursor:pointer;display:grid;gap:2px}
+.zone:hover,.zone.over{border-color:var(--act)}.zone:focus-within{outline:3px solid #ff6f59;outline-offset:2px}
+.zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;font-size:16px}.names{overflow-wrap:anywhere;font-size:18px}.pick{color:var(--act);text-decoration:underline;text-underline-offset:3px}
+.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:8px 0;color:var(--soft);max-width:none}
+#clear{margin-left:auto;font:inherit;background:none;border:0;color:var(--act);text-decoration:underline;min-height:44px;cursor:pointer}[hidden]{display:none!important}
+#options{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:end}
+fieldset{border:0;padding:0;margin:0;flex-basis:100%}legend,.field span{font-weight:600;padding:0}fieldset p{margin:0;color:var(--soft)}
+.cols{display:flex;flex-wrap:wrap;gap:0 20px;max-height:190px;overflow:auto}.check{display:flex;gap:9px;align-items:center;min-height:44px;cursor:pointer;overflow-wrap:anywhere}
+.check input{width:20px;height:20px;flex:none;accent-color:var(--act)}.field{display:grid;gap:4px}
+select,input[type=number]{font:inherit;height:44px;padding:0 10px;border:1px solid var(--soft);border-radius:6px;background:var(--bg);color:inherit;max-width:260px}
+#status{min-height:1.6em;margin:10px 0}.bad{color:var(--bad);font-weight:600}
+#figures{display:flex;flex-wrap:wrap;gap:14px 40px;margin:0 0 18px}#figures dd{margin:0;font-size:32px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}#figures dt{color:var(--soft)}#figures div{display:flex;flex-direction:column}
+#save{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}#save button{overflow-wrap:anywhere;text-align:left}#notes{padding-left:20px;color:var(--soft)}#notes:empty{display:none}
+.scroll{overflow:auto;max-height:440px;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);white-space:pre;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+#wrap th{position:sticky;top:0;background:var(--deep);color:#fff}#wrap .Added td:first-child{color:light-dark(#24610f,#a9dd88);font-weight:600}#wrap .Removed td:first-child{color:var(--bad);font-weight:600}#wrap .Changed td:first-child{font-weight:600}#wrap .mark{background:var(--mark)}
+#more{color:var(--soft)}
+.offline{background:var(--lime);color:#10201d;margin-top:48px;padding-block:30px}.offline h2{margin:0}.offline p{margin:10px 0 18px}.offline a.btn{background:var(--deep);border-color:var(--deep);color:#fff}
+.ad{margin:56px 0;padding-block:12px;border-block:1px solid var(--line);min-height:280px}.ad p{margin:0 0 8px;font-size:13px;color:var(--soft)}
+footer{margin-top:64px;border-top:1px solid var(--line);padding-block:24px 40px;color:var(--soft)}footer nav{display:flex;flex-wrap:wrap;gap:0 22px}footer nav a{padding-block:8px}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr);gap:28px}.list li{grid-template-columns:minmax(0,1fr)}.sheet{font-size:13px}.sheet th,.sheet td{padding:8px}}
+.hint{margin:0;color:var(--soft);grid-column:1/-1}.guide table{font-size:15px;margin-top:16px}.guide td,.guide th{white-space:normal;vertical-align:top;overflow-wrap:anywhere}.guide code,.guide pre{font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;background:var(--panel);border-radius:4px;padding:1px 5px}.guide pre{padding:12px 14px;overflow:auto}
+</style>
+</head>
+<body>
+<main class="in" style="padding-block:28px 48px"><h1>Find file names that Windows or OneDrive rejects</h1><p>This copy works without a connection, and your files stay on this device.</p>
+<section class="tool" aria-label="Find file names that Windows or OneDrive rejects">
+<div id="files"></div>
+<p class="bar"><span id="sample">This is sample data. Add your own to replace it.</span><button type="button" id="clear">Clear</button></p>
+<div id="options"></div>
+<p id="status" role="status"></p>
+<div id="result" hidden>
+<dl id="figures"></dl>
+<div id="save"></div>
+<ul id="notes"></ul>
+<p id="empty" hidden></p>
+<div id="wrap" class="scroll" tabindex="0" role="region" aria-label="Result preview"><table></table></div>
+<p id="more"></p>
+</div>
+</section>
+</main>
+<script>
+// CSV reading and writing. Every value stays text, so 00123 stays 00123.
+const CSV = (() => {
+  const NAMES = { ',': 'comma', ';': 'semicolon', '\t': 'tab', '|': 'pipe' };
+
+  function decode(buffer) {
+    const b = new Uint8Array(buffer);
+    if (b[0] === 0xff && b[1] === 0xfe) return { text: new TextDecoder('utf-16le').decode(b), encoding: 'UTF-16' };
+    if (b[0] === 0xfe && b[1] === 0xff) return { text: new TextDecoder('utf-16be').decode(b), encoding: 'UTF-16' };
+    try {
+      return { text: new TextDecoder('utf-8', { fatal: true }).decode(b), encoding: 'UTF-8' };
+    } catch {
+      return { text: new TextDecoder('windows-1252').decode(b), encoding: 'Windows-1252' };
+    }
+  }
+
+  // Count each candidate outside quotes on the first lines; the most consistent one wins.
+  function detect(text) {
+    const sample = text.slice(0, 65536);
+    let best = ',';
+    let score = 0;
+    for (const d of Object.keys(NAMES)) {
+      const widths = parse(sample, d).slice(0, 20).map((r) => r.length);
+      if (sample.length < text.length && widths.length > 1) widths.pop();
+      const w = widths[0] || 1;
+      const s = w < 2 ? 0 : (widths.filter((x) => x === w).length / widths.length) * 100 + Math.min(w, 50) / 100;
+      if (s > score) { score = s; best = d; }
+    }
+    return best;
+  }
+
+  function parse(text, d) {
+    const rows = [];
+    let row = [];
+    let quoted = false; // "" alone on a line is an empty value, not a blank line
+    let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+    const n = text.length;
+    const D = d.charCodeAt(0);
+    while (i <= n) {
+      let value;
+      if (text.charCodeAt(i) === 34) {
+        quoted = true;
+        let from = i + 1;
+        value = '';
+        for (;;) {
+          const q = text.indexOf('"', from);
+          if (q < 0) { value += text.slice(from); i = n; break; }
+          value += text.slice(from, q);
+          if (text.charCodeAt(q + 1) === 34) { value += '"'; from = q + 2; } else { i = q + 1; break; }
+        }
+        // Text after a closing quote is malformed; keep it rather than lose it.
+        const s = i;
+        while (i < n && text.charCodeAt(i) !== D && text.charCodeAt(i) !== 10 && text.charCodeAt(i) !== 13) i++;
+        if (i > s) value += text.slice(s, i);
+      } else {
+        const s = i;
+        while (i < n) { const c = text.charCodeAt(i); if (c === D || c === 10 || c === 13) break; i++; }
+        value = text.slice(s, i);
+      }
+      row.push(value);
+      if (i < n && text.charCodeAt(i) === D) { i++; continue; }
+      if (row.length > 1 || row[0] !== '' || quoted) rows.push(row);
+      row = [];
+      quoted = false;
+      if (i >= n) break;
+      i += text.charCodeAt(i) === 13 && text.charCodeAt(i + 1) === 10 ? 2 : 1;
+    }
+    return rows;
+  }
+
+  // Headers become unique and non-empty, and every row gets the same width.
+  function table(name, text, encoding = 'UTF-8') {
+    const delimiter = detect(text);
+    const rows = parse(text, delimiter);
+    const head = rows.shift() || [];
+    let width = head.length;
+    let uneven = 0;
+    for (const r of rows) { if (r.length !== head.length) uneven++; if (r.length > width) width = r.length; }
+    const seen = new Set();
+    const header = [];
+    for (let i = 0; i < width; i++) {
+      const base = (head[i] || '').trim() || `column ${i + 1}`;
+      let h = base;
+      for (let k = 2; seen.has(h); k++) h = `${base} (${k})`;
+      seen.add(h);
+      header.push(h);
+    }
+    for (const r of rows) while (r.length < width) r.push('');
+    return { name, header, rows, delimiter, encoding, uneven };
+  }
+
+  function write(header, rows, { delimiter = ',', eol = '\r\n', bom = false } = {}) {
+    const special = new RegExp(`["\\r\\n${delimiter === '\t' ? '\\t' : '\\' + delimiter}]|^\\s|\\s$`);
+    const line = (r) => {
+      const s = r.map((v) => (special.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(delimiter);
+      return s === '' ? '""' : s; // a lone empty value would otherwise read as a blank line
+    };
+    return (bom ? '\ufeff' : '') + [header, ...rows].map(line).join(eol) + eol;
+  }
+
+  return { decode, detect, parse, table, write, NAMES };
+})();
+if (typeof module !== 'undefined') module.exports = CSV;
+
+// Minimal ZIP writer (stored, no compression) so several files download as one.
+const zip = (() => {
+  const T = new Uint32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
+  const crc = (b) => { let c = -1; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
+  return (files) => {
+    const enc = new TextEncoder();
+    const parts = [];
+    const central = [];
+    let offset = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name);
+      const data = enc.encode(f.text);
+      const h = new DataView(new ArrayBuffer(30));
+      const c = new DataView(new ArrayBuffer(46));
+      h.setUint32(0, 0x04034b50, true);
+      c.setUint32(0, 0x02014b50, true);
+      c.setUint16(4, 20, true);
+      for (const [v, o] of [[h, 4], [c, 6]]) {
+        v.setUint16(o, 20, true);
+        v.setUint16(o + 2, 0x0800, true); // names are UTF-8
+        v.setUint16(o + 8, 0x21, true); // 1980-01-01, the earliest valid date
+        v.setUint32(o + 10, crc(data), true);
+        v.setUint32(o + 14, data.length, true);
+        v.setUint32(o + 18, data.length, true);
+        v.setUint16(o + 22, name.length, true);
+      }
+      c.setUint32(42, offset, true);
+      parts.push(h.buffer, name, data);
+      central.push(c.buffer, name);
+      offset += 30 + name.length + data.length;
+    }
+    const size = central.reduce((s, x) => s + x.byteLength, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true);
+    e.setUint16(8, files.length, true);
+    e.setUint16(10, files.length, true);
+    e.setUint32(12, size, true);
+    e.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' });
+  };
+})();
+if (typeof module !== 'undefined') module.exports = zip;
+
+// Lists file and folder names that Windows or OneDrive will not accept, and writes a rename script.
+// Reads names only. Nothing is renamed until the person runs the script with the apply switch.
+const TOOL = (() => {
+  const BAD = /[<>:"/\\|?*\u0000-\u001f]/g;
+  const DEVICE = /^(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³])(?=\.|$)/i;
+  const LEFT_ALONE = /^(~\$.*|desktop\.ini|\.lock)$/i;
+  const nfc = (s) => s.normalize('NFC');
+  const fold = (s) => nfc(s).toLowerCase();
+  const show = (s) => s.replace(/[\u0000-\u001f\u007f]/g, '␣');
+
+  // The new name for one item, and why it changes.
+  function check(name, o) {
+    const cloud = o.target === 'onedrive';
+    const why = [];
+    let n = name;
+    if (o.accents && nfc(n) !== n) { n = nfc(n); why.push('accents stored the Mac way'); }
+    const found = [...new Set(n.match(BAD) || [])];
+    if (found.length) { n = n.replace(BAD, () => o.replace); why.push(`not allowed: ${found.map((c) => (c < ' ' ? 'hidden character' : c)).join(' ')}`); }
+    if (cloud && /_vti_/i.test(n)) { n = n.replace(/_(vti)_/gi, '$1'); why.push('contains _vti_'); }
+    if (/[. ]$/.test(n)) { n = n.replace(/[. ]+$/, ''); why.push('ends with a space or dot'); }
+    if (cloud && /^ /.test(n)) { n = n.replace(/^ +/, ''); why.push('starts with a space'); }
+    if (DEVICE.test(n)) { n = n.replace(DEVICE, '$1_'); why.push('reserved by Windows'); }
+    if (!n) n = 'unnamed';
+    return { name: n, why };
+  }
+
+  function number(name, dir, i) {
+    const dot = dir ? -1 : name.lastIndexOf('.');
+    return dot > 0 ? `${name.slice(0, dot)} (${i})${name.slice(dot)}` : `${name} (${i})`;
+  }
+
+  function fromPaths(paths, folders = []) {
+    const root = { name: '', dir: true, kids: new Map() };
+    const place = (path, dir) => {
+      const parts = path.split('/').filter((x) => x !== '');
+      let at = root;
+      parts.forEach((part, i) => {
+        if (!at.kids.has(part)) at.kids.set(part, { name: part, dir: dir || i < parts.length - 1, kids: new Map() });
+        at = at.kids.get(part);
+      });
+    };
+    folders.forEach((p) => place(p, true));
+    paths.forEach((p) => place(p, false));
+    if (!root.kids.size) throw new Error('No files were found in that folder.');
+    return { name: [...root.kids.keys()].map(show).join(', '), header: ['name'], rows: [], root };
+  }
+
+  function plan(root, o) {
+    const items = [];
+    let files = 0; let dirs = 0; let longest = 0;
+    const walk = (node, oldPath, newPath) => {
+      // Names that need no change keep theirs; the others work around them.
+      const kids = [...node.kids.values()].map((k) => ({ k, left: o.target === 'onedrive' && LEFT_ALONE.test(k.name), ...check(k.name, o) }));
+      const order = [...kids.filter((x) => x.left || x.name === x.k.name), ...kids.filter((x) => !x.left && x.name !== x.k.name)];
+      const taken = new Set();
+      for (const x of order) {
+        if (x.left) { x.name = x.k.name; x.why = []; }
+        if (taken.has(fold(x.name))) {
+          const first = x.name;
+          for (let i = 2; taken.has(fold(x.name)); i++) x.name = number(first, x.k.dir, i);
+          x.why.push('same name as another item, apart from capitals or accents');
+        }
+        taken.add(fold(x.name));
+      }
+      for (const x of kids) {
+        const from = oldPath ? `${oldPath}/${x.k.name}` : x.k.name;
+        const to = newPath ? `${newPath}/${x.name}` : x.name;
+        if (x.k.dir) dirs++; else files++;
+        const length = to.length + o.prefix;
+        longest = Math.max(longest, length);
+        items.push({ from, to, dir: x.k.dir, parent: oldPath, old: x.k.name, name: x.name, why: x.why, left: x.left, length, long: length > o.limit, wide: x.name.length > 255 });
+        walk(x.k, from, to);
+      }
+    };
+    walk(root, '', '');
+    return { items, files, dirs, longest };
+  }
+
+  const sh = (s) => `'${s.replace(/'/g, "'\\''")}'`;
+  // PowerShell also treats curly single quotes as quote marks, so each one is doubled.
+  // Line breaks and other hidden characters are written as codes.
+  const ps = (s) => {
+    const parts = s.split(/([\u0000-\u001f])/).filter(Boolean).map((x) => (x < ' ' ? `[char]${x.charCodeAt(0)}` : `'${x.replace(/['\u2018\u2019\u201a\u201b]/g, '$&$&')}'`));
+    return parts.length > 1 ? `('' + ${parts.join(' + ')})` : parts[0];
+  };
+  const inside = (parent, name) => (parent ? `${parent}/${name}` : name);
+
+  function bash(ops) {
+    return `#!/bin/bash
+# Renames ${ops.length} items. Made with Tiny Forge Tools.
+# 1. Put this file next to the folder you checked, not inside it.
+# 2. Open Terminal in that place and run:  bash rename-files.sh
+#    That only shows what would change.
+# 3. To rename:    bash rename-files.sh --apply
+#    To put back:  bash rename-files.sh --undo
+# It never deletes or overwrites a file.
+cd "$(dirname "$0")" || exit 1
+mode="\${1:-preview}"
+done_count=0; problems=0
+exists() { [ -e "$1" ] || [ -L "$1" ]; }
+clean() { printf '%s' "\${1//[[:cntrl:]]/?}"; }
+item() {
+  local from="$1" to="$2" swap
+  if [ "$mode" = "--undo" ]; then from="$2"; to="$1"; fi
+  if ! exists "./$from"; then echo "NOT FOUND  $(clean "$from")"; problems=$((problems+1)); return; fi
+  if [ "$mode" = "preview" ]; then echo "$(clean "$from")"; echo "   ->  $(clean "$to")"; done_count=$((done_count+1)); return; fi
+  # Goes through a temporary name, because some disks see the old and new name as the same file.
+  swap="$(dirname "./$from")/.tiny-forge-rename-$$"
+  if exists "$swap" || ! mv -n "./$from" "$swap" || exists "./$from"; then echo "FAILED     $(clean "$from")"; problems=$((problems+1)); return; fi
+  if exists "./$to"; then mv -n "$swap" "./$from"; echo "SKIPPED    $(clean "$to") already exists"; problems=$((problems+1)); return; fi
+  if ! mv -n "$swap" "./$to"; then mv -n "$swap" "./$from"; echo "FAILED     $(clean "$from")"; problems=$((problems+1)); return; fi
+  done_count=$((done_count+1))
+}
+forward() {
+${ops.map((x) => `item ${sh(inside(x.parent, x.old))} ${sh(inside(x.parent, x.name))}`).join('\n')}
+}
+backward() {
+${[...ops].reverse().map((x) => `item ${sh(inside(x.parent, x.old))} ${sh(inside(x.parent, x.name))}`).join('\n')}
+}
+case "$mode" in
+  preview) forward; echo "Preview only: $done_count to rename, $problems not found. Nothing was changed." ;;
+  --apply) forward; echo "Renamed $done_count. Problems: $problems." ;;
+  --undo) backward; echo "Put back $done_count. Problems: $problems." ;;
+  *) echo "Use --apply or --undo, or nothing for a preview."; exit 2 ;;
+esac
+[ "$problems" -eq 0 ]
+`;
+  }
+
+  function powershell(ops) {
+    return `\ufeff# Renames ${ops.length} items. Made with Tiny Forge Tools.
+# 1. Put this file next to the folder you checked, not inside it.
+# 2. Open PowerShell in that place and run:
+#      powershell -ExecutionPolicy Bypass -File .\\rename-files.ps1
+#    That only shows what would change. The bypass covers this one run.
+# 3. To rename, add  -Apply  at the end. To put the old names back, add  -Undo
+# It never deletes or overwrites a file.
+param([switch]$Apply, [switch]$Undo)
+$script:done = 0; $script:problems = 0
+$base = $PSScriptRoot
+$sep = [IO.Path]::DirectorySeparatorChar
+# The long form of a path also reaches names that Windows normally refuses to open.
+if ($sep -eq '\\') { if ($base.StartsWith('\\\\')) { $base = '\\\\?\\UNC\\' + $base.Substring(2) } else { $base = '\\\\?\\' + $base } }
+function Full($p) { $base.TrimEnd($sep) + $sep + $p.Replace('/', [string]$sep) }
+function Found($p) { [IO.File]::Exists($p) -or [IO.Directory]::Exists($p) }
+function Move-One($a, $b) { if ([IO.Directory]::Exists($a)) { [IO.Directory]::Move($a, $b) } else { [IO.File]::Move($a, $b) } }
+function Item($old, $new) {
+  if ($Undo) { $from = $new; $to = $old } else { $from = $old; $to = $new }
+  $a = Full $from; $b = Full $to
+  if (-not (Found $a)) { Write-Output "NOT FOUND  $from"; $script:problems++; return }
+  if (-not ($Apply -or $Undo)) { Write-Output $from; Write-Output "   ->  $to"; $script:done++; return }
+  # Goes through a temporary name, because Windows sees names that differ only in capitals as the same file.
+  $swap = $a.Substring(0, $a.LastIndexOf($sep) + 1) + ".tiny-forge-rename-$PID"
+  try { Move-One $a $swap } catch { Write-Output "FAILED     $from  $($_.Exception.Message)"; $script:problems++; return }
+  if (Found $b) { Move-One $swap $a; Write-Output "SKIPPED    $to already exists"; $script:problems++; return }
+  try { Move-One $swap $b; $script:done++ } catch { Move-One $swap $a; Write-Output "FAILED     $from  $($_.Exception.Message)"; $script:problems++ }
+}
+$items = @(
+${ops.map((x) => `  @(${ps(inside(x.parent, x.old))}, ${ps(inside(x.parent, x.name))})`).join(',\n')}
+)
+if ($items.Count -eq 2 -and $items[0] -is [string]) { $items = @(, $items) }
+if ($Undo) { [array]::Reverse($items) }
+foreach ($i in $items) { Item $i[0] $i[1] }
+if ($Undo) { Write-Output "Put back $script:done. Problems: $script:problems." }
+elseif ($Apply) { Write-Output "Renamed $script:done. Problems: $script:problems." }
+else { Write-Output "Preview only: $script:done to rename, $script:problems not found. Nothing was changed." }
+if ($script:problems) { exit 1 }
+`.replace(/\r?\n/g, '\r\n');
+  }
+
+  const here = typeof navigator !== 'undefined' && /win/i.test(navigator.platform || '') ? 'ps1' : 'sh';
+  return {
+    id: 'names', files: 'folder', labels: ['Folder'], fromPaths,
+    hint: 'Your browser may ask whether to “upload” the folder. That is its standard wording: this page only reads the list of names, and nothing is sent.',
+    options: [
+      { id: 'target', type: 'select', label: 'The files need to work on', initial: 'onedrive', choices: [['onedrive', 'OneDrive or SharePoint'], ['windows', 'Windows, USB drive or network share']] },
+      { id: 'replace', type: 'select', label: 'Replace a forbidden character with', initial: '-', choices: [['-', 'a hyphen -'], ['_', 'an underscore _'], ['', 'nothing']] },
+      { id: 'script', type: 'select', label: 'Rename the files on', initial: here, choices: [['sh', 'Mac or Linux'], ['ps1', 'Windows']] },
+      { id: 'prefix', type: 'number', label: 'Length of the path above the folder', initial: 40, min: 0 },
+      { id: 'accents', type: 'check', label: 'Fix accents stored the Mac way', initial: true },
+    ],
+    samples: [{ name: 'Sample folder', paths: ['Sample folder/Q3: budget?.xlsx', 'Sample folder/Scans /invoice 14.pdf', 'Sample folder/Scans /Invoice 14.pdf', 'Sample folder/aux.txt', 'Sample folder/Cafe\u0301 menu.docx', 'Sample folder/Notes.txt', 'Sample folder/Photos/IMG_2041.jpg'] }],
+    run([t], opts) {
+      const o = { ...opts, prefix: Number.isFinite(opts.prefix) && opts.prefix > 0 ? opts.prefix : 0, limit: opts.target === 'onedrive' ? 400 : 259 };
+      const { items, files, dirs, longest } = plan(t.root, o);
+      const renames = items.filter((x) => x.name !== x.old);
+      const long = items.filter((x) => x.long);
+      // The deepest long paths say it all: a folder that is too long makes everything in it too long.
+      const wide = items.filter((x) => x.wide);
+      const left = items.filter((x) => x.left).length;
+      const listed = items.filter((x) => x.name !== x.old || x.long || x.wide);
+      const rows = listed.map((x) => [[...x.why, ...(x.wide ? ['name longer than 255 characters'] : []), ...(x.long ? [`path is ${x.length} characters`] : [])].join('; '), x.dir ? 'folder' : 'file', show(x.from), x.name !== x.old ? show(x.to) : '']);
+      const header = ['problem', 'type', 'now', 'after renaming'];
+      // Children first: a folder keeps its old name until everything inside it is done.
+      const depth = (x) => x.from.split('/').length;
+      const ops = [...renames].sort((a, b) => depth(b) - depth(a));
+      const notes = [];
+      if (renames.length) notes.push('Close open files and pause any sync first. The script shows a preview until you run it with the apply switch, and it can put the old names back.');
+      if (long.length) notes.push(`${long.length.toLocaleString('en-US')} paths are longer than ${o.limit} characters. The script does not shorten them. Rename or move a folder near the top, because that shortens everything inside it.`);
+      if (left) notes.push(`${left.toLocaleString('en-US')} system or temporary files, such as desktop.ini or names starting with ~$, do not sync to OneDrive. They are left alone.`);
+      const table = rows.length ? [{ name: 'file-name-report.csv', text: CSV.write(header, rows, { bom: true }) }] : [];
+      const script = ops.length ? [o.script === 'ps1' ? { name: 'rename-files.ps1', text: powershell(ops) } : { name: 'rename-files.sh', text: bash(ops) }] : [];
+      return { figures: [['Files', files], ['Folders', dirs], ['To rename', renames.length], ['Too long', long.length], ['Longest path', longest]], notes, header, rows, kinds: rows.map(() => 'Changed'), marks: rows.map((r) => (r[3] ? [3] : [])), empty: 'No problems found. Every name in this folder is accepted.', outputs: [...script, ...table], separate: true };
+    },
+  };
+})();
+
+// Shared screen for every tool: files in, options, result, download.
+{
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const fmt = (n) => (typeof n === 'number' ? n.toLocaleString('en-US') : n);
+  const SHOWN = 100;
+  const pair = TOOL.files === 2;
+  const folder = TOOL.files === 'folder';
+  let tables = pair ? [null, null] : [];
+  let opts = {};
+  let result = null;
+  let sample = false;
+
+  const toTable = (name, buffer) => {
+    const { text, encoding } = CSV.decode(buffer);
+    if (TOOL.json && (/\.json$/i.test(name) || /^\ufeff?\s*[[{]/.test(text.slice(0, 200)))) return TOOL.fromJson(name, text);
+    const t = CSV.table(name, text, encoding);
+    if (!t.header.length) throw new Error(`${name} is empty.`);
+    return t;
+  };
+
+  // A dropped folder is walked here; only paths are kept, no file is opened.
+  async function fromDrop(items) {
+    const entries = [...items].map((i) => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+    const paths = []; const folders = [];
+    const walk = async (e) => {
+      if (!e.isDirectory) { paths.push(e.fullPath); return; }
+      folders.push(e.fullPath);
+      const reader = e.createReader();
+      for (;;) {
+        const some = await new Promise((ok, bad) => reader.readEntries(ok, bad));
+        if (!some.length) return;
+        for (const x of some) await walk(x);
+      }
+    };
+    for (const e of entries) await walk(e);
+    return TOOL.fromPaths(paths, folders);
+  }
+
+  async function addFolder(read) {
+    status('Reading names…');
+    try { tables = [await read()]; sample = false; start(); } catch (e) { drawFiles(); status(e.message || 'The folder could not be read.', true); }
+  }
+
+  function status(text, bad) {
+    const s = $('#status');
+    s.textContent = text;
+    s.className = bad ? 'bad' : '';
+  }
+
+  function ready() { return pair ? tables.every(Boolean) : tables.length > 0; }
+
+  // Options that depend on the file start again when the file changes.
+  function reset() {
+    opts = {};
+    for (const o of TOOL.options) {
+      if (o.type === 'columns') { const c = o.columns(tables); opts[o.id] = o.initial(tables, c); } else if (o.type === 'column') opts[o.id] = tables[0].header[Math.min(1, tables[0].header.length - 1)];
+      else opts[o.id] = o.initial;
+    }
+    if (TOOL.onFile) Object.assign(opts, TOOL.onFile(tables));
+  }
+
+  function drawFiles() {
+    const box = $('#files');
+    box.replaceChildren();
+    const zones = pair ? [0, 1] : [0];
+    for (const z of zones) {
+      const input = el('input', { type: 'file', id: `file${z}`, accept: TOOL.accept || '.csv,.tsv,.txt,text/csv', multiple: TOOL.files === 'many' });
+      if (folder) { input.removeAttribute('accept'); input.webkitdirectory = true; }
+      const names = pair ? (tables[z] ? [tables[z].name] : []) : tables.map((t) => t.name);
+      const label = el('label', { className: 'zone' },
+        el('b', { textContent: pair ? TOOL.labels[z] : folder ? 'Folder' : TOOL.files === 'many' ? 'Files, in order' : 'File' }),
+        el('span', { className: 'names', textContent: names.join(', ') || 'None yet' }),
+        el('span', { className: 'pick', textContent: folder ? 'Choose a folder or drop it here' : TOOL.files === 'many' ? (tables.length && !sample ? 'Add more files' : 'Choose files or drop them here') : 'Choose a file or drop it here' }), input);
+      input.addEventListener('change', () => {
+        if (!folder) { add([...input.files], z); return; }
+        if (input.files.length) addFolder(() => TOOL.fromPaths([...input.files].map((f) => f.webkitRelativePath || f.name)));
+      });
+      label.addEventListener('dragover', (e) => { e.preventDefault(); label.classList.add('over'); });
+      label.addEventListener('dragleave', () => label.classList.remove('over'));
+      label.addEventListener('drop', (e) => { e.preventDefault(); label.classList.remove('over'); if (folder) addFolder(() => fromDrop(e.dataTransfer.items)); else add([...e.dataTransfer.files], z); });
+      box.append(label);
+    }
+    if (TOOL.hint) box.append(el('p', { className: 'hint', textContent: TOOL.hint }));
+    $('#sample').hidden = !sample;
+    $('#clear').hidden = !tables.some(Boolean);
+  }
+
+  async function add(files, z) {
+    if (!files.length) return;
+    status('Reading…');
+    try {
+      const read = await Promise.all(files.map(async (f) => toTable(f.name, await f.arrayBuffer())));
+      if (sample) { tables = pair ? [null, null] : []; sample = false; }
+      if (pair) { tables[z] = read[0]; if (read[1]) tables[1 - z] = read[1]; } else if (TOOL.files === 'many') tables.push(...read);
+      else tables = [read[0]];
+      start();
+    } catch (e) {
+      drawFiles();
+      status(e.message, true);
+    }
+  }
+
+  function start() {
+    drawFiles();
+    if (ready()) { reset(); drawOptions(); run(); return; }
+    $('#options').replaceChildren();
+    $('#result').hidden = true;
+    result = null;
+    status(pair && tables.some(Boolean) ? 'Now add the other file.' : '');
+  }
+
+  function drawOptions() {
+    const box = $('#options');
+    box.replaceChildren();
+    for (const o of TOOL.options) {
+      if (o.when && !o.when(opts, tables)) continue;
+      const set = (v, redraw) => { opts[o.id] = v; if (redraw) drawOptions(); run(); };
+      if (o.type === 'check') {
+        const i = el('input', { type: 'checkbox', id: `o-${o.id}`, checked: opts[o.id] });
+        i.addEventListener('change', () => set(i.checked));
+        box.append(el('label', { className: 'check' }, i, o.label));
+      } else if (o.type === 'columns') {
+        const f = el('fieldset', {}, el('legend', { textContent: o.label }));
+        if (o.hint) f.append(el('p', { textContent: o.hint }));
+        const list = el('div', { className: 'cols' });
+        o.columns(tables).forEach((h, n) => {
+          const i = el('input', { type: 'checkbox', id: `o-${o.id}-${n}`, checked: opts[o.id].includes(h) });
+          i.addEventListener('change', () => set(i.checked ? [...opts[o.id], h] : opts[o.id].filter((x) => x !== h)));
+          list.append(el('label', { className: 'check' }, i, h));
+        });
+        f.append(list);
+        box.append(f);
+      } else {
+        const choices = o.type === 'column' ? tables[0].header.map((h) => [h, h]) : o.choices;
+        const i = o.type === 'number' ? el('input', { type: 'number', min: o.min, step: 1, value: opts[o.id] }) : el('select', {}, ...choices.map(([v, t]) => el('option', { value: v, textContent: t })));
+        i.id = `o-${o.id}`;
+        if (o.type !== 'number') i.value = opts[o.id];
+        i.addEventListener(o.type === 'number' ? 'input' : 'change', () => set(o.type === 'number' ? Math.floor(Number(i.value)) : i.value, o.type === 'select'));
+        box.append(el('label', { className: 'field' }, el('span', { textContent: o.label }), i));
+      }
+    }
+  }
+
+  let timer;
+  function run() {
+    clearTimeout(timer);
+    status('Working…');
+    // Let the browser paint the status before a large file keeps it busy.
+    timer = setTimeout(() => {
+      try {
+        result = TOOL.run(tables, opts);
+        draw();
+        status('');
+      } catch (e) {
+        result = null;
+        $('#result').hidden = true;
+        status(e.message, true);
+      }
+    }, 30);
+  }
+
+  function draw() {
+    const r = result;
+    $('#figures').replaceChildren(...r.figures.map(([k, v]) => el('div', {}, el('dd', { textContent: fmt(v) }), el('dt', { textContent: k }))));
+    const uneven = tables.filter((t) => t.uneven).map((t) => `${t.name}: ${fmt(t.uneven)} rows have a different number of values than the header. Missing ones are left blank and extra ones get their own column.`);
+    $('#notes').replaceChildren(...[...uneven, ...r.notes].map((n) => el('li', { textContent: n })));
+    const none = !r.rows.length;
+    $('#empty').hidden = !none;
+    $('#empty').textContent = r.empty;
+    $('#wrap').hidden = none;
+    const body = r.rows.slice(0, SHOWN).map((row, n) => {
+      const tr = el('tr', { className: (r.kinds && r.kinds[n]) || '' }, ...row.map((v, c) => el('td', { textContent: v, className: r.marks && r.marks[n] && r.marks[n].includes(c) ? 'mark' : '' })));
+      return tr;
+    });
+    $('#wrap table').replaceChildren(el('thead', {}, el('tr', {}, ...r.header.map((h) => el('th', { textContent: h, scope: 'col' })))), el('tbody', {}, ...body));
+    $('#more').textContent = r.rows.length > SHOWN ? `Showing the first ${SHOWN} of ${fmt(r.rows.length)} rows. The download has all of them.` : '';
+    const buttons = r.separate || r.outputs.length === 1 ? r.outputs.map((o) => [`Save ${o.name}`, () => save(o.name, new Blob([o.text], { type: 'text/plain' }))])
+      : r.outputs.length ? [[`Save all ${fmt(r.outputs.length)} files as ZIP`, () => save(r.zipName, zip(r.outputs))]] : [];
+    $('#save').replaceChildren(...(none && !r.separate ? [] : buttons).map(([t, f], n) => { const b = el('button', { type: 'button', textContent: t, className: n ? 'second' : 'main' }); b.addEventListener('click', f); return b; }));
+    $('#result').hidden = false;
+  }
+
+  function save(name, blob) {
+    const a = el('a', { href: URL.createObjectURL(blob), download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
+  $('#clear').addEventListener('click', () => { tables = pair ? [null, null] : []; sample = false; start(); });
+  tables = TOOL.samples.map((s) => (folder ? TOOL.fromPaths(s.paths) : CSV.table(s.name, s.text)));
+  sample = true;
+  start();
+}
+
+</script>
+</body>
+</html>
